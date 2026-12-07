@@ -385,6 +385,9 @@ function App() {
     };
 
     const printDirect = (e, report) => { if(e) e.stopPropagation(); setFormData(applyRetrocompatibility(report)); setView('preview');
+        // iOS ignora window.print() fora do toque do usuário: lá o usuário toca em "Gerar PDF" na tela de preview
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIOS) return;
         // Espera todas as fotos carregarem antes de imprimir (máx. 15s), senão o PDF sai sem imagens
         setTimeout(() => {
             const pending = [...document.images].filter(img => !img.complete).map(img => new Promise(r => { img.addEventListener('load', r); img.addEventListener('error', r); }));
