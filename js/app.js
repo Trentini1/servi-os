@@ -161,6 +161,7 @@ function App() {
     const [schedules, setSchedules] = useState([]);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [isPrinting, setIsPrinting] = useState(false);
     
     // --- ESTADO DE DIÁLOGO AVANÇADO ---
     const [dialog, setDialog] = useState({ isOpen: false, type: 'alert', title: '', message: '', buttons: [] });
@@ -384,16 +385,46 @@ function App() {
         } catch (err) { console.error("Nota não salva:", err); }
     };
 
-    const printDirect = (e, report) => { if(e) e.stopPropagation(); setFormData(applyRetrocompatibility(report)); setView('preview');
-        // iOS ignora window.print() fora do toque do usuário: lá o usuário toca em "Gerar PDF" na tela de preview
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        if (isIOS) return;
-        // Espera todas as fotos carregarem antes de imprimir (máx. 15s), senão o PDF sai sem imagens
-        setTimeout(() => {
-            const pending = [...document.images].filter(img => !img.complete).map(img => new Promise(r => { img.addEventListener('load', r); img.addEventListener('error', r); }));
-            Promise.race([Promise.all(pending), new Promise(r => setTimeout(r, 15000))]).then(() => window.print());
-        }, 300);
+    // Gera o PDF como arquivo e baixa direto (o iOS bloqueia window.print() chamado com atraso)
+    const downloadPdf = async (data = formData) => {
+        const src = document.querySelector('.print-container');
+        if (!src || !window.html2canvas || !window.jspdf) return showAlert("Erro", "Não foi possível gerar o PDF. Recarregue a página.");
+        setIsPrinting(true);
+        const W = 718, H = Math.floor(W * 277 / 190); // área útil do A4 (190x277mm, margem 10mm) em px
+        const clone = src.cloneNode(true); clone.classList.remove('print-only');
+        const holder = document.createElement('div');
+        holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;background:#fff`;
+        holder.appendChild(clone); document.body.appendChild(holder);
+        try {
+            // Fotos em linhas de 2: cada linha é um bloco que nunca é cortado entre páginas
+            const grid = clone.querySelector('.photo-grid');
+            if (grid) { const cards = [...grid.children]; grid.className = 'space-y-4'; for (let i = 0; i < cards.length; i += 2) { const row = document.createElement('div'); row.className = 'grid grid-cols-2 gap-4'; cards.slice(i, i + 2).forEach(c => row.appendChild(c)); grid.appendChild(row); } }
+            const blocks = [...clone.children].flatMap(b => [...b.children].includes(grid) ? [...b.children].flatMap(c => c === grid ? [...grid.children] : [c]) : [b]);
+            // Pontos de corte: um bloco que não cabe na página vai inteiro pra próxima (se for maior que uma página, é fatiado)
+            const top0 = clone.getBoundingClientRect().top, total = Math.ceil(clone.getBoundingClientRect().height);
+            const cuts = [0];
+            for (const b of blocks) {
+                const r = b.getBoundingClientRect(), t = r.top - top0, btm = r.bottom - top0;
+                while (btm - cuts[cuts.length - 1] > H) cuts.push(t > cuts[cuts.length - 1] ? t : cuts[cuts.length - 1] + H);
+            }
+            cuts.push(total);
+            const scale = Math.min(2, Math.sqrt(16e6 / (W * total))); // iOS não aceita canvas acima de ~16 milhões de pixels
+            const canvas = await window.html2canvas(clone, { scale, useCORS: true, backgroundColor: '#ffffff' });
+            const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+            let pages = 0;
+            for (let i = 0; i < cuts.length - 1; i++) {
+                const h = cuts[i + 1] - cuts[i]; if (h <= 0) continue;
+                const page = document.createElement('canvas'); page.width = canvas.width; page.height = Math.round(h * scale);
+                page.getContext('2d').drawImage(canvas, 0, Math.round(cuts[i] * scale), canvas.width, page.height, 0, 0, page.width, page.height);
+                if (pages++) pdf.addPage();
+                pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, 190, h * 190 / W);
+            }
+            const name = `Relatorio_${data.controlNumber || data.vesselName || 'servico'}`.replace(/[^\w-]+/g, '_');
+            pdf.save(`${name}.pdf`);
+        } catch (err) { showAlert("Erro", "Falha ao gerar o PDF."); } finally { holder.remove(); setIsPrinting(false); }
     };
+
+    const printDirect = (e, report) => { if(e) e.stopPropagation(); const data = applyRetrocompatibility(report); setFormData(data); setView('preview'); setTimeout(() => downloadPdf(data), 300); };
 
     const saveToCloud = async (dataToSave = null, silent = false) => {
         if (!user) return showAlert("Aviso", "Conectando ao servidor...");
@@ -491,7 +522,7 @@ function App() {
             {/* PREVIEW E PDF */}
             {rawView === 'preview' && (
                 <>
-                    <SafeComponent name="ReportPreviewView" props={{ startNewReport, setView, handlePrint: () => window.print(), isPrinting: false, shareData }} />
+                    <SafeComponent name="ReportPreviewView" props={{ startNewReport, setView, handlePrint: () => window.print(), handleDownload: () => downloadPdf(), isPrinting, shareData }} />
                     <SafeComponent name="PrintLayoutView" props={{ formData, formatDate, duration: calculateDuration(formData.executionPeriods) }} />
                 </>
             )}

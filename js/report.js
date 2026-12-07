@@ -162,14 +162,15 @@ window.ReportFormView = ({
 };
 
 // 2. TELA DE SUCESSO / PREVIEW
-window.ReportPreviewView = ({ startNewReport, setView, handlePrint, isPrinting, shareData }) => {
+window.ReportPreviewView = ({ startNewReport, setView, handlePrint, handleDownload, isPrinting, shareData }) => {
     const Icons = window.Icons;
     return (
         <div className="no-print p-6 flex flex-col items-center justify-center min-h-[80vh] text-center max-w-sm mx-auto space-y-6 fade-in">
             <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center shadow-lg shadow-green-500/20 mb-2"><Icons.Check size={40} className="text-white"/></div>
             <div><h2 className="text-2xl font-bold text-white mb-1">Pronto para Imprimir</h2><p className="text-slate-400 text-sm">Clique abaixo para gerar o PDF.</p></div>
             <div className="w-full space-y-3">
-                <button onClick={handlePrint} disabled={isPrinting} className={`w-full font-bold py-4 rounded-xl shadow-lg flex items-center justify-center gap-3 border-b-4 active:border-0 active:translate-y-1 transition-all ${isPrinting ? 'bg-purple-600 text-white border-purple-800 cursor-wait' : 'bg-white hover:bg-slate-100 text-slate-900 border-slate-300'}`}>{isPrinting ? <><Icons.Spinner size={20}/> ⌛ Preparando...</> : <><Icons.Printer size={20}/> Gerar PDF / Imprimir</>}</button>
+                <button onClick={handleDownload} disabled={isPrinting} className={`w-full font-bold py-4 rounded-xl shadow-lg flex items-center justify-center gap-3 border-b-4 active:border-0 active:translate-y-1 transition-all ${isPrinting ? 'bg-purple-600 text-white border-purple-800 cursor-wait' : 'bg-white hover:bg-slate-100 text-slate-900 border-slate-300'}`}>{isPrinting ? <><Icons.Spinner size={20}/> ⌛ Gerando PDF...</> : <><Icons.Printer size={20}/> Baixar PDF</>}</button>
+                <button onClick={handlePrint} disabled={isPrinting} className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-4 rounded-xl border border-slate-700 flex items-center justify-center gap-3"><Icons.Printer size={20}/> Imprimir</button>
                 <button onClick={shareData} className="w-full bg-slate-800 hover:bg-slate-700 text-blue-400 font-bold py-4 rounded-xl border border-slate-700 flex items-center justify-center gap-3"><Icons.Share size={20} /> Backup de Dados (JSON)</button>
             </div>
             <div className="flex gap-4 w-full pt-4"><button onClick={startNewReport} className="flex-1 py-3 text-sm text-slate-400 hover:text-white border border-slate-700 rounded-lg">Novo Relatório</button><button onClick={() => setView('dashboard')} className="flex-1 py-3 text-sm text-slate-400 hover:text-white border border-slate-700 rounded-lg">Ir ao Início</button></div>
@@ -241,7 +242,7 @@ window.PrintLayoutView = ({ formData, formatDate, duration }) => {
             {formData.photos.length > 0 && (
                 <div className="mt-6">
                     <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 border-b border-slate-200 pb-1">Registro Fotográfico</h4>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="photo-grid grid grid-cols-2 gap-4">
                         {formData.photos.map(p => (<div key={p.id} className="break-inside-avoid border border-slate-200 bg-white p-1 rounded shadow-sm"><div className="h-40 flex items-center justify-center overflow-hidden bg-slate-50 rounded mb-1"><img src={p.url} className="max-h-full max-w-full object-contain"/></div>{p.caption && <p className="text-[9px] font-bold text-slate-700 text-center uppercase leading-tight">{p.caption}</p>}</div>))}
                     </div>
                 </div>
