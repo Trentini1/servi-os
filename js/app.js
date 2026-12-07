@@ -399,6 +399,10 @@ function App() {
             // Fotos em linhas de 2: cada linha é um bloco que nunca é cortado entre páginas
             const grid = clone.querySelector('.photo-grid');
             if (grid) { const cards = [...grid.children]; grid.className = 'space-y-4'; for (let i = 0; i < cards.length; i += 2) { const row = document.createElement('div'); row.className = 'grid grid-cols-2 gap-4'; cards.slice(i, i + 2).forEach(c => row.appendChild(c)); grid.appendChild(row); } }
+            // Baixa cada foto de novo (sem cache) como arquivo local: a cópia em cache da tela não tem CORS e o html2canvas a descartava
+            await Promise.all([...clone.querySelectorAll('img')].map(async img => {
+                try { const blob = await (await fetch(img.src, { cache: 'no-store' })).blob(); img.src = URL.createObjectURL(blob); await img.decode(); } catch (e) { /* mantém a original */ }
+            }));
             const blocks = [...clone.children].flatMap(b => [...b.children].includes(grid) ? [...b.children].flatMap(c => c === grid ? [...grid.children] : [c]) : [b]);
             // Pontos de corte: um bloco que não cabe na página vai inteiro pra próxima (se for maior que uma página, é fatiado)
             const top0 = clone.getBoundingClientRect().top, total = Math.ceil(clone.getBoundingClientRect().height);
