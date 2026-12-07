@@ -384,7 +384,13 @@ function App() {
         } catch (err) { console.error("Nota não salva:", err); }
     };
 
-    const printDirect = (e, report) => { if(e) e.stopPropagation(); setFormData(applyRetrocompatibility(report)); setView('preview'); setTimeout(() => window.print(), 800); };
+    const printDirect = (e, report) => { if(e) e.stopPropagation(); setFormData(applyRetrocompatibility(report)); setView('preview');
+        // Espera todas as fotos carregarem antes de imprimir (máx. 15s), senão o PDF sai sem imagens
+        setTimeout(() => {
+            const pending = [...document.images].filter(img => !img.complete).map(img => new Promise(r => { img.addEventListener('load', r); img.addEventListener('error', r); }));
+            Promise.race([Promise.all(pending), new Promise(r => setTimeout(r, 15000))]).then(() => window.print());
+        }, 300);
+    };
 
     const saveToCloud = async (dataToSave = null, silent = false) => {
         if (!user) return showAlert("Aviso", "Conectando ao servidor...");
