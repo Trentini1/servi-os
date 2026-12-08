@@ -218,11 +218,11 @@ function App() {
 
     useEffect(() => { const l = document.getElementById('loading-screen'); if(l) l.style.display = 'none'; }, []);
 
+    // Título da aba = nome do arquivo ao imprimir/baixar o PDF
+    const reportTitle = (d) => d.vesselName ? `RB - ${d.vesselName.toUpperCase()} - ${d.enginePosition ? d.enginePosition.toUpperCase() : 'GERAL'} - ${d.executionPeriods?.[0]?.date || 'DATA'}` : "Novo Relatorio";
+
     useEffect(() => {
-        if (rawView === 'form' || rawView === 'preview') {
-            const firstDate = formData.executionPeriods?.[0]?.date || 'DATA';
-            document.title = formData.vesselName ? `RB - ${formData.vesselName.toUpperCase()} - ${formData.enginePosition ? formData.enginePosition.toUpperCase() : 'GERAL'} - ${firstDate}` : "Novo Relatorio";
-        } else document.title = "Retiblocos System";
+        document.title = (rawView === 'form' || rawView === 'preview') ? reportTitle(formData) : "Retiblocos System";
     }, [formData, rawView]);
 
     useEffect(() => {
@@ -426,7 +426,7 @@ function App() {
                 if (pages++) pdf.addPage();
                 pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, 190, h * 190 / W);
             }
-            const name = `Relatorio_${data.controlNumber || data.vesselName || 'servico'}`.replace(/[^\w-]+/g, '_');
+            const name = reportTitle(data).replace(/[\\/:*?"<>|]+/g, '-'); // tira só caracteres proibidos em nome de arquivo
             pdf.save(`${name}.pdf`);
             if (failedPhotos) showAlert("Aviso", `${failedPhotos} foto(s) não puderam ser incluídas no PDF. Use o botão "Imprimir" ou verifique a configuração CORS do Firebase Storage.`);
         } catch (err) { showAlert("Erro", "Falha ao gerar o PDF."); } finally { holder.remove(); setIsPrinting(false); }
