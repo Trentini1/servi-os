@@ -427,8 +427,19 @@ function App() {
                 pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, 190, h * 190 / W);
             }
             const name = reportTitle(data).replace(/[\\/:*?"<>|]+/g, '-'); // tira só caracteres proibidos em nome de arquivo
-            pdf.save(`${name}.pdf`);
-            if (failedPhotos) showAlert("Aviso", `${failedPhotos} foto(s) não puderam ser incluídas no PDF. Use o botão "Imprimir" ou verifique a configuração CORS do Firebase Storage.`);
+            const warn = failedPhotos ? `\n\nAtenção: ${failedPhotos} foto(s) não puderam ser incluídas.` : '';
+            const file = new File([pdf.output('blob')], `${name}.pdf`, { type: 'application/pdf' });
+            // Celular: compartilha o arquivo em si (pdf.save abria um link blob: que ia junto ao compartilhar).
+            // O share precisa vir de um toque do usuário, por isso o botão no aviso.
+            if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+                setDialog({ isOpen: true, type: 'alert', title: 'PDF pronto', message: `Toque em "Compartilhar PDF" para salvar ou enviar.${warn}`, buttons: [
+                    { label: 'Cancelar', style: 'bg-transparent text-slate-400 hover:text-white', onClick: closeDialog },
+                    { label: 'Compartilhar PDF', style: 'bg-blue-600 hover:bg-blue-500 text-white', onClick: () => { closeDialog(); navigator.share({ files: [file] }).catch(() => {}); } }
+                ] });
+            } else {
+                pdf.save(`${name}.pdf`);
+                if (warn) showAlert("Aviso", warn.trim());
+            }
         } catch (err) { showAlert("Erro", "Falha ao gerar o PDF."); } finally { holder.remove(); setIsPrinting(false); }
     };
 
